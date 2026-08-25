@@ -51,6 +51,8 @@ function getPronunciation(tags?: string[]) {
 export async function GET(request: NextRequest) {
   try {
     const query = request.nextUrl.searchParams.get("q")?.trim() || "";
+    const exact =
+     request.nextUrl.searchParams.get("exact")?.trim().toLowerCase() || "";
     const letter =
       request.nextUrl.searchParams
         .get("letter")
@@ -58,7 +60,7 @@ export async function GET(request: NextRequest) {
         .toLowerCase()
         .slice(0, 1) || "";
 
-    if (!query && !letter) {
+    if (!query && !letter && !exact) {
       return NextResponse.json(
         { error: "Enter a description or choose a first letter." },
         { status: 400 },
@@ -78,12 +80,16 @@ export async function GET(request: NextRequest) {
       ipa: "1",
     });
 
-    if (query) {
-      params.set("ml", query);
-    }
+    if (exact) {
+        params.set("sp", exact);
+        } else {
+        if (query) {
+            params.set("ml", query);
+        }
 
-    if (letter) {
-      params.set("sp", `${letter}*`);
+        if (letter) {
+            params.set("sp", `${letter}*`);
+        }
     }
 
     const datamuseResponse = await fetch(

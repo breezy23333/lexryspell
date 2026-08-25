@@ -108,13 +108,19 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [suggestions, setSuggestions] = useState<
+    Array<{
+      word: string;
+      definition: string | null;
+    }>
+  >([]);
 
   const spelledLetters = useMemo(
     () => result.word.toUpperCase().split(""),
     [result.word],
   );
 
-  async function findWord(event: FormEvent<HTMLFormElement>) {
+async function findWord(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
 
   if (!query.trim() && !firstLetter) {
@@ -144,6 +150,7 @@ export default function Home() {
     }
 
     if (!data.result) {
+      setSuggestions([]);
       setMessage(
         data.message ||
           "No matching word was found. Try describing it differently.",
@@ -151,37 +158,83 @@ export default function Home() {
       return;
     }
 
-    const pronunciation =
-      data.result.pronunciation &&
-      !/\d/.test(data.result.pronunciation)
-        ? data.result.pronunciation
-        : "Press “Hear word” to listen";
-
-    setResult({
-      word: data.result.word,
-      pronunciation,
-      syllables: data.result.syllableCount
-        ? `${data.result.syllableCount} syllable${
-            data.result.syllableCount === 1 ? "" : "s"
-          }`
-        : "Not available",
-      meaning: data.result.meaning,
-      example: data.result.example,
-      clues: [],
-    });
-
-    setMessage(`We found “${data.result.word}”.`);
-
-    window.setTimeout(() => {
-      document
-        .getElementById("result")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
+    updateDisplayedWord(data.result, data.matches);
   } catch (error) {
+    setSuggestions([]);
     setMessage(
       error instanceof Error
         ? error.message
         : "Lexryspell could not search for that word.",
+    );
+  } finally {
+    setIsSearching(false);
+  }
+}  
+
+function updateDisplayedWord(
+  apiResult: ApiWordResult,
+  matches: WordSearchResponse["matches"] = [],
+) {
+  const pronunciation =
+    apiResult.pronunciation && !/\d/.test(apiResult.pronunciation)
+      ? apiResult.pronunciation
+      : "Press “Hear word” to listen";
+
+  setResult({
+    word: apiResult.word,
+    pronunciation,
+    syllables: apiResult.syllableCount
+      ? `${apiResult.syllableCount} syllable${
+          apiResult.syllableCount === 1 ? "" : "s"
+        }`
+      : "Not available",
+    meaning: apiResult.meaning,
+    example: apiResult.example,
+    clues: [],
+  });
+
+  setSuggestions(
+    matches
+      .filter(
+        (match) =>
+          match.word.toLowerCase() !== apiResult.word.toLowerCase(),
+      )
+      .slice(0, 7),
+  );
+
+  setMessage(`We found “${apiResult.word}”.`);
+
+  window.setTimeout(() => {
+    document
+      .getElementById("result")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, 100);
+}
+
+async function chooseSuggestion(word: string) {
+  try {
+    setIsSearching(true);
+    setMessage(`Opening “${word}”...`);
+
+    const response = await fetch(
+      `/api/words?exact=${encodeURIComponent(word)}`,
+    );
+
+    const data = (await response.json()) as WordSearchResponse;
+
+    if (!response.ok || !data.result) {
+      throw new Error(data.error || `Could not open “${word}”.`);
+    }
+
+    setQuery(word);
+    setFirstLetter(word.charAt(0).toUpperCase());
+
+    updateDisplayedWord(data.result, suggestions);
+  } catch (error) {
+    setMessage(
+      error instanceof Error
+        ? error.message
+        : "Lexryspell could not open that suggestion.",
     );
   } finally {
     setIsSearching(false);
@@ -476,174 +529,347 @@ function startListening() {
         </div>
       </section>
 
-      <section id="result" className="bg-[#173f35] px-5 py-20 text-white lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+     <section
+        id="result"
+        className="relative overflow-hidden bg-[#123b32] px-5 py-20 text-white lg:px-8 lg:py-28"
+      >
+        <div className="pointer-events-none absolute -left-32 top-32 h-80 w-80 rounded-full bg-[#f5bd48]/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-[#8fc3b5]/10 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl">
+          <div className="mb-12 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#f5bd48]">
-                Your word
-              </p>
-              <h2 className="mt-3 text-4xl font-black tracking-[-0.05em] sm:text-6xl">
-                Learn it completely.
+              <div className="inline-flex items-center gap-3 rounded-full border border-white/10 bg-white/5 px-4 py-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#f5bd48]" />
+                <p className="text-xs font-black uppercase tracking-[0.22em] text-[#f5bd48]">
+                  Lexryspell result
+                </p>
+              </div>
+
+              <h2 className="mt-5 max-w-3xl text-4xl font-black leading-[0.95] tracking-[-0.06em] sm:text-6xl lg:text-7xl">
+                Meet your
+                <span className="text-[#8fc3b5]"> word.</span>
               </h2>
             </div>
 
-            <p className="max-w-md text-sm leading-7 text-white/60">
-              See the spelling, hear the pronunciation and learn how the word
-              works in a real sentence.
+            <p className="max-w-md border-l border-white/15 pl-5 text-sm font-medium leading-7 text-white/55">
+              Learn what it means, how it sounds, how every letter fits together and
+              how to use it correctly.
             </p>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-            <article
-              key={result.word}
-              className="animate-word-found rounded-[32px] bg-[#fff8df] p-7 text-[#17221b] sm:p-10"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-5">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-[#dd5a3f]">
+          <div
+            key={`result-${result.word}`}
+            className="grid gap-5 lg:grid-cols-[0.72fr_1.28fr]"
+          >
+            {/* Main word identity */}
+
+            <article className="animate-word-found relative flex min-h-[440px] flex-col justify-between overflow-hidden rounded-[36px] bg-[#e85b3f] p-7 sm:p-10">
+              <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full border-[35px] border-white/10" />
+              <div className="absolute -bottom-20 -left-20 h-56 w-56 rounded-full bg-[#f5bd48]/20 blur-2xl" />
+
+              <div className="relative">
+                <div className="flex items-center justify-between gap-4">
+                  <p className="text-xs font-black uppercase tracking-[0.22em] text-white/70">
                     Word found
                   </p>
-                  <h3 className="mt-2 text-5xl font-black capitalize tracking-[-0.06em] sm:text-7xl">
-                    {result.word}
-                  </h3>
+
+                  <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em]">
+                    English
+                  </span>
                 </div>
 
+                <h3 className="mt-8 break-words text-5xl font-black capitalize leading-[0.9] tracking-[-0.07em] sm:text-7xl lg:text-[78px]">
+                  {result.word}
+                </h3>
+              </div>
+
+              <div className="relative mt-12">
                 <button
+                  type="button"
                   onClick={() => speak(result.word)}
-                  className="rounded-full bg-[#f5bd48] px-5 py-3 text-sm font-black transition hover:scale-105"
+                  className="group flex w-full items-center justify-between rounded-2xl bg-[#fff8df] px-5 py-4 text-left text-[#17221b] shadow-xl hover:-translate-y-1"
                 >
-                  🔊 Hear word
-                </button>
-              </div>
-
-              <div className="mt-8 rounded-2xl border border-[#173f35]/10 bg-white/70 p-5">
-                <p className="text-xs font-black uppercase tracking-[0.17em] text-[#65756c]">
-                  Spell it
-                </p>
-                <div
-                  key={`spelling-${result.word}`}
-                  className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3 text-xl font-black tracking-[0.12em] text-[#173f35] sm:text-3xl"
-                  aria-label={`${result.word} spelled letter by letter`}
-                >
-                  {spelledLetters.map((letter, index) => (
-                    <span key={`${letter}-${index}`} className="flex items-center gap-2">
-                      <span
-                        className="animate-letter inline-block"
-                        style={{ animationDelay: `${index * 80}ms` }}
-                      >
-                        {letter}
-                      </span>
-
-                      {index < spelledLetters.length - 1 && (
-                        <span
-                          className="animate-letter text-[#dd5a3f]/50"
-                          style={{ animationDelay: `${index * 80 + 40}ms` }}
-                          aria-hidden="true"
-                        >
-                          ·
-                        </span>
-                      )}
+                  <span>
+                    <span className="block text-[10px] font-black uppercase tracking-[0.18em] text-[#65756c]">
+                      Pronounce
                     </span>
-                  ))}
-                </div>
-                <button
-                  onClick={() =>
-                    speak(result.word.toUpperCase().split("").join(" "), true)
-                  }
-                  className="mt-4 text-sm font-black text-[#dd5a3f]"
-                >
-                  Hear it letter by letter →
+                    <span className="mt-1 block text-base font-black">
+                      Hear the complete word
+                    </span>
+                  </span>
+
+                  <span className="grid h-12 w-12 place-items-center rounded-full bg-[#f5bd48] text-xl transition group-hover:scale-110">
+                    🔊
+                  </span>
                 </button>
-              </div>
 
-              <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-[#65756c]">
-                    Pronunciation
-                  </p>
-                  <p className="mt-2 text-lg font-black">
-                    {result.pronunciation}
-                  </p>
-                </div>
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-white/15 bg-black/10 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">
+                      Pronunciation
+                    </p>
+                    <p className="mt-2 break-words text-sm font-black sm:text-base">
+                      {result.pronunciation}
+                    </p>
+                  </div>
 
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-[#65756c]">
-                    Syllables
-                  </p>
-                  <p className="mt-2 text-lg font-black">{result.syllables}</p>
+                  <div className="rounded-2xl border border-white/15 bg-black/10 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">
+                      Syllables
+                    </p>
+                    <p className="mt-2 text-sm font-black sm:text-base">
+                      {result.syllables}
+                    </p>
+                  </div>
                 </div>
               </div>
             </article>
 
-            <div key={`details-${result.word}`} className="grid gap-5">
-              <article
-                className="animate-fade-up rounded-[28px] bg-white/10 p-7"
-                style={{ animationDelay: "120ms" }}
-              >
-                <p className="text-xs font-black uppercase tracking-[0.17em] text-[#8fc3b5]">
-                  Meaning
-                </p>
-                <p className="mt-4 text-xl font-bold leading-8">
-                  {result.meaning}
+            {/* Learning panel */}
+
+            <div className="grid gap-5">
+              <article className="animate-fade-up rounded-[36px] bg-[#fff8df] p-6 text-[#17221b] sm:p-9">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-[0.2em] text-[#dd5a3f]">
+                      Build the word
+                    </p>
+
+                    <h3 className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl">
+                      Letter by letter
+                    </h3>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speak(result.word.toUpperCase().split("").join(" "), true)
+                    }
+                    className="self-start rounded-full border border-[#173f35]/15 bg-white px-5 py-3 text-xs font-black text-[#173f35] shadow-sm hover:-translate-y-1 hover:border-[#dd5a3f]"
+                  >
+                    🔊 Play slowly
+                  </button>
+                </div>
+
+                <div
+                  key={`letters-${result.word}`}
+                  className="mt-7 flex flex-wrap gap-2 sm:gap-3"
+                  aria-label={`${result.word} spelled letter by letter`}
+                >
+                  {spelledLetters.map((letter, index) => (
+                    <span
+                      key={`${letter}-${index}`}
+                      className="animate-letter grid h-12 min-w-12 place-items-center rounded-2xl border border-[#173f35]/10 bg-white px-3 text-xl font-black text-[#173f35] shadow-sm sm:h-16 sm:min-w-16 sm:text-2xl"
+                      style={{ animationDelay: `${index * 75}ms` }}
+                    >
+                      {letter}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="mt-7 h-px bg-[#173f35]/10" />
+
+                <p className="mt-5 text-sm font-semibold leading-7 text-[#65756c]">
+                  The word contains{" "}
+                  <strong className="text-[#173f35]">
+                    {spelledLetters.length} letters
+                  </strong>
+                  . Select “Play slowly” to hear each letter separately.
                 </p>
               </article>
 
-              <article
-                className="animate-fade-up rounded-[28px] bg-[#dd5a3f] p-7"
-                style={{ animationDelay: "240ms" }}
-              >
-                <p className="text-xs font-black uppercase tracking-[0.17em] text-white/70">
-                  Example sentence
-                </p>
-                <p className="mt-4 text-xl font-bold leading-8">
-                  “{result.example}”
-                </p>
-              </article>
+              <div className="grid gap-5 md:grid-cols-2">
+                <article
+                  className="animate-fade-up min-h-[240px] rounded-[32px] border border-white/10 bg-white/10 p-7 backdrop-blur-sm sm:p-8"
+                  style={{ animationDelay: "120ms" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-[#8fc3b5]">
+                      Meaning
+                    </p>
+
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-[#8fc3b5]/15 text-lg">
+                      ≡
+                    </span>
+                  </div>
+
+                  <p className="mt-8 text-lg font-bold leading-8 text-white sm:text-xl">
+                    {result.meaning}
+                  </p>
+                </article>
+
+                <article
+                  className="animate-fade-up min-h-[240px] rounded-[32px] bg-[#f5bd48] p-7 text-[#17221b] sm:p-8"
+                  style={{ animationDelay: "220ms" }}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-[#7b5410]">
+                      In a sentence
+                    </p>
+
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-white/40 text-2xl font-black">
+                      “
+                    </span>
+                  </div>
+
+                  <p className="mt-8 text-lg font-black leading-8 sm:text-xl">
+                    “{result.example}”
+                  </p>
+                </article>
+              </div>
             </div>
           </div>
+
+          {/* Alternative results */}
+
+          {suggestions.length > 0 && (
+            <div className="mt-7 overflow-hidden rounded-[32px] border border-white/10 bg-[#0d3028]">
+              <div className="grid gap-5 border-b border-white/10 p-6 sm:p-8 md:grid-cols-[1fr_auto] md:items-end">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-[#f5bd48]">
+                    Other possibilities
+                  </p>
+
+                  <h3 className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">
+                    Not the word you meant?
+                  </h3>
+                </div>
+
+                <p className="max-w-sm text-sm leading-6 text-white/45">
+                  Select another match to instantly open its definition and spelling.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3">
+                {suggestions.map((suggestion, index) => (
+                  <button
+                    key={suggestion.word}
+                    type="button"
+                    onClick={() => chooseSuggestion(suggestion.word)}
+                    disabled={isSearching}
+                    className="group flex min-h-28 items-center justify-between gap-4 border-b border-white/10 p-6 text-left transition hover:bg-[#f5bd48] hover:text-[#173f35] sm:border-r"
+                    style={{ animationDelay: `${index * 60}ms` }}
+                  >
+                    <span>
+                      <span className="block text-lg font-black capitalize">
+                        {suggestion.word}
+                      </span>
+
+                      <span className="mt-1 line-clamp-2 block text-xs font-medium leading-5 opacity-50">
+                        {suggestion.definition || "Open this word"}
+                      </span>
+                    </span>
+
+                    <span className="text-xl transition group-hover:translate-x-1">
+                      →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
-      <section id="how" className="bg-[#f7f4ed] px-5 py-20 lg:px-8">
+      <section
+        id="how"
+        className="relative overflow-hidden bg-[#f7f4ed] px-5 py-20 text-[#17221b] lg:px-8 lg:py-28"
+      >
+        <div className="absolute left-1/2 top-0 h-px w-[90%] -translate-x-1/2 bg-[#173f35]/10" />
+
         <div className="mx-auto max-w-7xl">
-          <p className="text-center text-xs font-black uppercase tracking-[0.22em] text-[#dd5a3f]">
-            Simple by design
-          </p>
+          <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#dd5a3f]">
+                How Lexryspell works
+              </p>
 
-          <h2 className="mx-auto mt-3 max-w-2xl text-center text-4xl font-black tracking-[-0.05em] sm:text-6xl">
-            Three steps to the right word.
-          </h2>
+              <h2 className="mt-4 text-4xl font-black leading-[0.98] tracking-[-0.06em] sm:text-6xl">
+                From a clue to
+                <span className="block text-[#dd5a3f]">the right word.</span>
+              </h2>
+            </div>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
+            <p className="max-w-xl text-base font-medium leading-8 text-[#65756c] lg:justify-self-end">
+              You do not need to know the complete spelling. Start with whatever you
+              remember and let Lexryspell help with the rest.
+            </p>
+          </div>
+
+          <div className="relative mt-14 grid gap-5 md:grid-cols-3">
+            <div className="pointer-events-none absolute left-[16%] right-[16%] top-12 hidden h-px bg-[#173f35]/15 md:block" />
+
             {[
               {
                 number: "01",
+                symbol: "✎",
                 title: "Describe it",
-                text: "Tell Lexryspell what the word means or anything you remember about it.",
+                text: "Explain its meaning, purpose, appearance or anything else you can remember.",
+                background: "bg-[#173f35]",
+                textColor: "text-white",
+                numberColor: "text-[#f5bd48]",
               },
               {
                 number: "02",
-                title: "Discover it",
-                text: "Use clues such as the first letter to narrow down and find the correct word.",
+                symbol: "⌕",
+                title: "Narrow it down",
+                text: "Choose its first letter to remove unrelated words and improve the match.",
+                background: "bg-[#f5bd48]",
+                textColor: "text-[#17221b]",
+                numberColor: "text-[#9a6510]",
               },
               {
                 number: "03",
-                title: "Spell it",
-                text: "Hear its pronunciation, see every letter and practise using it in a sentence.",
+                symbol: "Aa",
+                title: "Learn the word",
+                text: "See every letter, hear its pronunciation and learn how to use it correctly.",
+                background: "bg-[#dd5a3f]",
+                textColor: "text-white",
+                numberColor: "text-white/60",
               },
-            ].map((step) => (
+            ].map((step, index) => (
               <article
                 key={step.number}
-                className="rounded-[28px] border border-[#173f35]/10 bg-white p-7 shadow-sm"
+                className={`relative overflow-hidden rounded-[32px] p-7 shadow-[0_20px_60px_rgba(23,63,53,0.1)] sm:p-8 ${step.background} ${step.textColor} ${
+                  index === 1 ? "md:translate-y-10" : ""
+                }`}
               >
-                <span className="text-4xl font-black text-[#f5bd48]">
-                  {step.number}
-                </span>
-                <h3 className="mt-6 text-2xl font-black">{step.title}</h3>
-                <p className="mt-3 leading-7 text-[#65756c]">{step.text}</p>
+                <div className="absolute -right-12 -top-12 h-40 w-40 rounded-full border-[28px] border-white/10" />
+
+                <div className="relative flex items-center justify-between">
+                  <span className={`text-sm font-black ${step.numberColor}`}>
+                    {step.number}
+                  </span>
+
+                  <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/15 text-xl font-black backdrop-blur-sm">
+                    {step.symbol}
+                  </span>
+                </div>
+
+                <div className="relative mt-20">
+                  <h3 className="text-2xl font-black tracking-[-0.04em] sm:text-3xl">
+                    {step.title}
+                  </h3>
+
+                  <p className="mt-4 text-sm font-semibold leading-7 opacity-70">
+                    {step.text}
+                  </p>
+                </div>
               </article>
             ))}
+          </div>
+
+          <div className="mt-16 flex justify-center md:mt-24">
+            <a
+              href="#finder"
+              className="inline-flex items-center gap-4 rounded-full bg-[#173f35] px-6 py-3 text-sm font-black text-white shadow-xl hover:-translate-y-1 hover:bg-[#205548]"
+            >
+              Find another word
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-[#f5bd48] text-[#173f35]">
+                ↑
+              </span>
+            </a>
           </div>
         </div>
       </section>
