@@ -410,14 +410,14 @@ function startListening() {
         <div className="absolute -left-40 top-10 h-96 w-96 rounded-full bg-[#f5bd48]/30 blur-3xl" />
         <div className="absolute -right-40 top-0 h-[460px] w-[460px] rounded-full bg-[#8fc3b5]/30 blur-3xl" />
 
-        <div className="relative mx-auto grid min-h-[720px] max-w-7xl items-center gap-14 px-5 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
+        <div className="relative mx-auto grid min-h-[760px] max-w-[1440px] items-center gap-10 px-5 py-16 lg:grid-cols-[0.72fr_1.28fr] lg:px-8">
           <div>
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#173f35]/10 bg-white/80 px-4 py-2 text-xs font-black uppercase tracking-[0.18em] text-[#355d51] shadow-sm">
               <span className="h-2 w-2 rounded-full bg-[#dd5a3f]" />
               Find a forgotten word or fix its spelling
             </div>
 
-            <h1 className="max-w-3xl text-5xl font-black leading-[0.95] tracking-[-0.065em] sm:text-7xl lg:text-[88px]">
+            <h1 className="max-w-2xl text-5xl font-black leading-[0.94] tracking-[-0.065em] sm:text-6xl lg:text-[68px] xl:text-[76px]">
               Find the word.
               <br />
               Fix the spelling.
@@ -535,7 +535,7 @@ function startListening() {
                 <textarea
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  rows={4}
+                  rows={5}
                   placeholder={
                     searchMode === "meaning"
                       ? "Example: A large animal with a trunk that starts with E..."
