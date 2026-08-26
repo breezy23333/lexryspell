@@ -50,6 +50,9 @@ export const metadata: Metadata = {
   creator: "Luvo Maphela",
   publisher: "Lexryspell",
   category: "Education",
+  verification: {
+  google: "V4XKtKx6YSlNj3fUJoY4uI9bwoPpQIlKka_B-yZhqhE",
+  },
 
   alternates: {
     canonical: "/",
