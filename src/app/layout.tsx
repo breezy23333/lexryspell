@@ -16,6 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://lexryspell.vercel.app"),
+
   applicationName: "Lexryspell",
 
   title: {
@@ -44,15 +46,14 @@ export const metadata: Metadata = {
     "learn English words",
   ],
 
-  authors: [
-    {
-      name: "Luvo Maphela",
-    },
-  ],
-
+  authors: [{ name: "Luvo Maphela" }],
   creator: "Luvo Maphela",
   publisher: "Lexryspell",
   category: "Education",
+
+  alternates: {
+    canonical: "/",
+  },
 
   referrer: "origin-when-cross-origin",
 
@@ -77,6 +78,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_ZA",
+    url: "/",
     siteName: "Lexryspell",
     title: "Lexryspell — Describe It, Discover It, Spell It",
     description:
@@ -84,7 +86,7 @@ export const metadata: Metadata = {
   },
 
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "Lexryspell — Describe It, Discover It, Spell It",
     description:
       "Find forgotten words using descriptions, first letters and voice search—then learn how to pronounce and spell them.",
