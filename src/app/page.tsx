@@ -101,8 +101,11 @@ declare global {
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
+type SearchMode = "meaning" | "spelling";
+
 export default function Home() {
   const [query, setQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<SearchMode>("meaning");
   const [firstLetter, setFirstLetter] = useState("");
   const [result, setResult] = useState<WordResult>(words[0]);
   const [message, setMessage] = useState("");
@@ -123,22 +126,31 @@ export default function Home() {
 async function findWord(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
 
-  if (!query.trim() && !firstLetter) {
+  if (searchMode === "spelling" && !query.trim()) {
+    setMessage("Type the word the way you think it is spelled or sounds.");
+    return;
+  }
+
+  if (searchMode === "meaning" && !query.trim() && !firstLetter) {
     setMessage("Describe the word or select its first letter.");
     return;
   }
 
   try {
     setIsSearching(true);
-    setMessage("Searching the English dictionary...");
+    setMessage(
+      searchMode === "spelling"
+        ? "Checking the spelling..."
+        : "Searching the English dictionary...",
+    );
 
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ mode: searchMode });
 
     if (query.trim()) {
       params.set("q", query.trim());
     }
 
-    if (firstLetter) {
+    if (searchMode === "meaning" && firstLetter) {
       params.set("letter", firstLetter.toLowerCase());
     }
 
@@ -153,7 +165,9 @@ async function findWord(event: FormEvent<HTMLFormElement>) {
       setSuggestions([]);
       setMessage(
         data.message ||
-          "No matching word was found. Try describing it differently.",
+          (searchMode === "spelling"
+            ? "No spelling match was found. Try typing how the word sounds."
+            : "No matching word was found. Try describing it differently."),
       );
       return;
     }
@@ -262,7 +276,11 @@ function startListening() {
 
   recognition.onstart = () => {
     setIsListening(true);
-    setMessage("Listening... describe the word you are looking for.");
+    setMessage(
+      searchMode === "spelling"
+        ? "Listening... say the word you cannot spell."
+        : "Listening... describe the word you are looking for.",
+    );
   };
 
   recognition.onresult = (event) => {
@@ -360,7 +378,7 @@ function startListening() {
                 LEXRYSPELL
               </strong>
               <small className="block text-[10px] font-bold uppercase tracking-[0.22em] text-[#65756c]">
-                Find the word
+                Find it. Spell it.
               </small>
             </span>
           </a>
@@ -370,7 +388,7 @@ function startListening() {
               Word finder
             </a>
             <a href="#result" className="hover:text-[#dd5a3f]">
-              Learn to spell
+              Spelling help
             </a>
             <a href="#how" className="hover:text-[#dd5a3f]">
               How it works
@@ -396,25 +414,26 @@ function startListening() {
           <div>
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-[#173f35]/10 bg-white/80 px-4 py-2 text-xs font-black uppercase tracking-[0.18em] text-[#355d51] shadow-sm">
               <span className="h-2 w-2 rounded-full bg-[#dd5a3f]" />
-              Your word is closer than you think
+              Find a forgotten word or fix its spelling
             </div>
 
             <h1 className="max-w-3xl text-5xl font-black leading-[0.95] tracking-[-0.065em] sm:text-7xl lg:text-[88px]">
-              Describe it.
+              Find the word.
               <br />
-              Discover it.
+              Fix the spelling.
               <br />
-              <span className="text-[#dd5a3f]">Spell it.</span>
+              <span className="text-[#dd5a3f]">Learn it.</span>
             </h1>
 
             <p className="mt-7 max-w-xl text-base font-medium leading-8 text-[#5c6c63] sm:text-lg">
-              Cannot remember a word? Describe what it means, tell us its first
-              letter, or say it aloud. Lexryspell helps you find it, pronounce
-              it and spell it correctly.
+              Cannot remember a word—or know the word but cannot spell it?
+              Describe what it means or type it the way it sounds. Lexryspell
+              finds the right word, shows the correct spelling and teaches you
+              how to use it.
             </p>
 
             <div className="mt-9 flex flex-wrap gap-3">
-              {["Describe a word", "Choose a letter", "Hear it aloud"].map(
+              {["Describe the meaning", "Type how it sounds", "Learn every letter"].map(
                 (item, index) => (
                   <span
                     key={item}
@@ -432,24 +451,96 @@ function startListening() {
             className="relative min-w-0 w-full rounded-[36px] border border-white/80 bg-white/75 p-5 shadow-[0_30px_100px_rgba(23,63,53,0.16)] backdrop-blur-xl sm:p-8"
           >
             <div className="absolute -right-4 -top-5 rotate-3 rounded-2xl bg-[#f5bd48] px-5 py-3 text-sm font-black shadow-lg">
-              WORD FINDER
+              WORD FINDER + SPELLING
             </div>
 
             <p className="text-xs font-black uppercase tracking-[0.2em] text-[#dd5a3f]">
-              What word are you looking for?
+              Choose how Lexryspell can help
             </p>
 
             <h2 className="mt-3 text-3xl font-black tracking-[-0.04em]">
-              Tell us anything you remember.
+              {searchMode === "meaning"
+                ? "What word are you trying to remember?"
+                : "What word are you trying to spell?"}
             </h2>
 
-            <form onSubmit={findWord} className="mt-7">
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchMode("meaning");
+                  setQuery("");
+                  setMessage("");
+                }}
+                className={`rounded-[22px] border-2 p-4 text-left transition ${
+                  searchMode === "meaning"
+                    ? "border-[#173f35] bg-[#173f35] text-white shadow-lg"
+                    : "border-[#173f35]/10 bg-white/70 hover:border-[#173f35]/35"
+                }`}
+                aria-pressed={searchMode === "meaning"}
+              >
+                <span className={`text-[10px] font-black uppercase tracking-[0.18em] ${
+                  searchMode === "meaning" ? "text-[#f5bd48]" : "text-[#dd5a3f]"
+                }`}>
+                  I forgot the word
+                </span>
+                <strong className="mt-2 block text-base font-black">
+                  Find by meaning
+                </strong>
+                <span className={`mt-1 block text-xs font-semibold leading-5 ${
+                  searchMode === "meaning" ? "text-white/60" : "text-[#65756c]"
+                }`}>
+                  Describe what it means or what you remember.
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchMode("spelling");
+                  setFirstLetter("");
+                  setQuery("");
+                  setMessage("");
+                }}
+                className={`rounded-[22px] border-2 p-4 text-left transition ${
+                  searchMode === "spelling"
+                    ? "border-[#dd5a3f] bg-[#dd5a3f] text-white shadow-lg"
+                    : "border-[#173f35]/10 bg-white/70 hover:border-[#dd5a3f]/40"
+                }`}
+                aria-pressed={searchMode === "spelling"}
+              >
+                <span className={`text-[10px] font-black uppercase tracking-[0.18em] ${
+                  searchMode === "spelling" ? "text-[#fff4c7]" : "text-[#dd5a3f]"
+                }`}>
+                  I cannot spell it
+                </span>
+                <strong className="mt-2 block text-base font-black">
+                  Correct my spelling
+                </strong>
+                <span className={`mt-1 block text-xs font-semibold leading-5 ${
+                  searchMode === "spelling" ? "text-white/70" : "text-[#65756c]"
+                }`}>
+                  Type the word the way you think it sounds.
+                </span>
+              </button>
+            </div>
+
+            <form onSubmit={findWord} className="mt-5">
               <div className="rounded-[26px] border-2 border-[#173f35]/10 bg-[#f7f4ed] p-3 transition focus-within:border-[#173f35]">
+                <label className="block px-3 pb-1 text-[10px] font-black uppercase tracking-[0.16em] text-[#65756c]">
+                  {searchMode === "meaning"
+                    ? "Describe the word"
+                    : "Type your spelling attempt"}
+                </label>
                 <textarea
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   rows={4}
-                  placeholder="Example: A large animal with a trunk that starts with E..."
+                  placeholder={
+                    searchMode === "meaning"
+                      ? "Example: A large animal with a trunk that starts with E..."
+                      : "Example: definately, resturant, tommorow..."
+                  }
                   className="w-full resize-none bg-transparent px-3 py-2 text-base font-semibold outline-none placeholder:text-[#87948c]"
                 />
 
@@ -470,12 +561,17 @@ function startListening() {
 
                   <span className="text-xs font-bold text-[#718078]">
                     {isListening
-                      ? "Listening—describe the word now..."
-                      : "Type your description or use the microphone"}
+                      ? searchMode === "meaning"
+                        ? "Listening—describe the word now..."
+                        : "Listening—say the word now..."
+                      : searchMode === "meaning"
+                        ? "Type a description or use the microphone"
+                        : "Type it how it sounds or use the microphone"}
                   </span>
                 </div>
               </div>
 
+              {searchMode === "meaning" ? (
               <div className="mt-5">
                 <div className="mb-3 flex items-center justify-between">
                   <label className="text-xs font-black uppercase tracking-[0.16em]">
@@ -510,13 +606,30 @@ function startListening() {
                   ))}
                 </div>
               </div>
+              ) : (
+                <div className="mt-5 rounded-2xl border border-[#dd5a3f]/20 bg-[#fff4e8] p-4">
+                  <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#dd5a3f]">
+                    It does not need to be correct
+                  </p>
+                  <p className="mt-2 text-sm font-semibold leading-6 text-[#65756c]">
+                    Enter your best attempt. Lexryspell will compare spelling,
+                    sound and common word suggestions to find the likely word.
+                  </p>
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={isSearching}
                 className="mt-6 w-full rounded-2xl bg-[#173f35] px-6 py-4 text-sm font-black uppercase tracking-[0.14em] text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-[#205548] disabled:cursor-wait disabled:opacity-60"
               >
-                {isSearching ? "Searching dictionary..." : "Find my word →"}
+                {isSearching
+                  ? searchMode === "spelling"
+                    ? "Checking spelling..."
+                    : "Searching dictionary..."
+                  : searchMode === "spelling"
+                    ? "Correct my spelling →"
+                    : "Find my word →"}
               </button>
 
               {message && (
@@ -786,14 +899,14 @@ function startListening() {
               </p>
 
               <h2 className="mt-4 text-4xl font-black leading-[0.98] tracking-[-0.06em] sm:text-6xl">
-                From a clue to
+                Two ways to reach
                 <span className="block text-[#dd5a3f]">the right word.</span>
               </h2>
             </div>
 
             <p className="max-w-xl text-base font-medium leading-8 text-[#65756c] lg:justify-self-end">
-              You do not need to know the complete spelling. Start with whatever you
-              remember and let Lexryspell help with the rest.
+              You do not need the complete word or the correct spelling. Start
+              with its meaning, its first letter or your best spelling attempt.
             </p>
           </div>
 
@@ -804,8 +917,8 @@ function startListening() {
               {
                 number: "01",
                 symbol: "✎",
-                title: "Describe it",
-                text: "Explain its meaning, purpose, appearance or anything else you can remember.",
+                title: "Choose your path",
+                text: "Find a forgotten word by meaning, or choose spelling help when you know how it sounds.",
                 background: "bg-[#173f35]",
                 textColor: "text-white",
                 numberColor: "text-[#f5bd48]",
@@ -813,8 +926,8 @@ function startListening() {
               {
                 number: "02",
                 symbol: "⌕",
-                title: "Narrow it down",
-                text: "Choose its first letter to remove unrelated words and improve the match.",
+                title: "Give us what you know",
+                text: "Describe the meaning, select a first letter or type the word the way you think it is spelled.",
                 background: "bg-[#f5bd48]",
                 textColor: "text-[#17221b]",
                 numberColor: "text-[#9a6510]",
@@ -822,8 +935,8 @@ function startListening() {
               {
                 number: "03",
                 symbol: "Aa",
-                title: "Learn the word",
-                text: "See every letter, hear its pronunciation and learn how to use it correctly.",
+                title: "Spell it correctly",
+                text: "See every letter, hear the pronunciation, understand the meaning and use the word correctly.",
                 background: "bg-[#dd5a3f]",
                 textColor: "text-white",
                 numberColor: "text-white/60",
@@ -876,7 +989,7 @@ function startListening() {
 
       <footer className="border-t border-[#173f35]/10 bg-[#f7f4ed] px-5 py-8 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 text-sm font-bold text-[#65756c] sm:flex-row">
-          <p>© 2026 Lexryspell. Find the word.</p>
+          <p>© 2026 Lexryspell. Find it. Spell it. Learn it.</p>
           <a
             href="https://cinryvan.vercel.app"
             target="_blank"
