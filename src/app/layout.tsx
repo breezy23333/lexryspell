@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -121,6 +122,7 @@ export default function RootLayout({
     >
       <body className="flex min-h-full flex-col bg-[#f7f4ed] font-sans text-[#17221b]">
         {children}
+        <Analytics />
       </body>
     </html>
   );
